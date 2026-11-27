@@ -91,6 +91,8 @@ async function send(p, text) {
   )
 }
 async function logout(p) {
+  const back = p.getByRole('button', { name: 'Trở về danh sách hội thoại', exact: true })
+  if (await back.isVisible()) await back.click()
   await p.getByRole('button', { name: 'Menu tài khoản', exact: true }).click()
   await p.getByRole('menuitem', { name: 'Đăng xuất', exact: true }).click()
   await p.waitForURL('**/login')

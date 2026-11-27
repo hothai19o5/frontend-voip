@@ -168,7 +168,7 @@ try {
     await until(() => phone.isEnabled())
     await until(() => main.getByRole('button', { name: 'Gọi qua số điện thoại', exact: true }).isEnabled())
     await main.setViewportSize({ width: 390, height: 844 })
-    assert(await phone.isVisible())
+    await phone.waitFor({ state: 'visible' })
     assert(await main.locator('.thread-header').evaluate((el) => el.scrollWidth <= el.clientWidth))
 
     async function expectPhoneCall(button) {

@@ -10,10 +10,11 @@ import {
   SquarePen,
   Video,
 } from 'lucide-react'
-import { Field, PersonAvatar } from '../../components/app-ui'
+import { Brand, Field, PersonAvatar } from '../../components/app-ui'
 import { Button } from '../../components/ui/button'
 import { useToast } from '../../components/toast-context'
 import { useMediaQuery } from '../../hooks/use-media-query'
+import { MOBILE_LAYOUT } from '../../lib/brand'
 import { api } from '../../lib/api'
 import type { DirectoryUser } from '../../lib/contracts'
 import { useSession } from '../auth/use-session'
@@ -100,7 +101,8 @@ export function MessagesPage() {
     null,
   )
   const wide = useMediaQuery('(min-width: 1280px)')
-  const profileOpen = profilePreference ?? wide
+  const mobile = useMediaQuery(MOBILE_LAYOUT)
+  const profileOpen = (profilePreference ?? wide) && (!mobile || !!explicitPeer)
   const bottom = useRef<HTMLDivElement>(null)
   const historyElement = useRef<HTMLDivElement>(null)
   const sorted = Object.values(conversations)
@@ -196,7 +198,7 @@ export function MessagesPage() {
         !peopleOpen &&
         document.visibilityState === 'visible' &&
         document.hasFocus() &&
-        (explicitPeer || innerWidth > 640)
+        (explicitPeer || !mobile)
       ) {
         dispatch({ type: 'read', peer: selectedPeer })
         if (missed?.through) void markSeen(selectedPeer, missed.through)
@@ -213,6 +215,7 @@ export function MessagesPage() {
     selectedPeer,
     lastId,
     explicitPeer,
+    mobile,
     peopleOpen,
     dispatch,
     markSeen,
@@ -271,7 +274,12 @@ export function MessagesPage() {
           aria-label="Danh sách hội thoại"
         >
           <div className="conversation-list-heading">
-            <h1>Đoạn chat</h1>
+            <div>
+              <div className="mobile-page-brand">
+                <Brand small />
+              </div>
+              <h1>Đoạn chat</h1>
+            </div>
             <Button
               variant="ghost"
               size="icon"
@@ -355,9 +363,11 @@ export function MessagesPage() {
                         ) : lastCall ? (
                           callPreview(lastCall)
                         ) : message ? (
-                          `${message.direction === 'outgoing' ? 'Bạn: ' : ''}${message.attachment
-                            ? `${isImageAttachment(message.attachment) ? 'Ảnh' : 'Tệp'}: ${message.attachment.filename}`
-                            : messagePreview(message.body)}`
+                          `${message.direction === 'outgoing' ? 'Bạn: ' : ''}${
+                            message.attachment
+                              ? `${isImageAttachment(message.attachment) ? 'Ảnh' : 'Tệp'}: ${message.attachment.filename}`
+                              : messagePreview(message.body)
+                          }`
                         ) : (
                           'Bắt đầu cuộc trò chuyện'
                         )}
@@ -550,7 +560,9 @@ export function MessagesPage() {
                         <CallActivity
                           call={item.call}
                           canCall={
-                            (item.call.pstnPhoneNumber ? canDialPhone : canCall) &&
+                            (item.call.pstnPhoneNumber
+                              ? canDialPhone
+                              : canCall) &&
                             sip.state.connection === 'registered'
                           }
                           redial={redialCall}

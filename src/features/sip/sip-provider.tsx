@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useNavigate } from 'react-router-dom'
 import { api, errorMessage } from '../../lib/api'
 import type { AppSession, DirectoryUser } from '../../lib/contracts'
 import { SipClient, INITIAL_STATE } from './sip-client'
@@ -13,7 +14,13 @@ import { CallVideo } from './call-video'
 import { Button } from '../../components/ui/button'
 import { useToast } from '../../components/toast-context'
 import { useCallHistory } from '../calls/call-history-context'
-import { dialableNumber } from '../calls/phone-number'
+import type {
+  CallResult,
+  ResolvedPhoneCall,
+} from '../calls/call-history-context'
+import { dialableNumber, isPstnPeer } from '../calls/phone-number'
+import { CallDetailsDialog, CallOptionsDialog } from '../calls/call-dialogs'
+import { MOBILE_LAYOUT } from '../../lib/brand'
 
 // This provider and all media elements sit ABOVE the route outlet. Navigation
 // never destroys the user agent or detaches a call's media elements.
@@ -27,6 +34,7 @@ export function SipProvider({
   const client = useRef<SipClient | null>(null)
   const pendingLookup = useRef<AbortController | null>(null)
   const notify = useToast()
+  const navigate = useNavigate()
   const { dispatch } = useMessages()
   const { recordCall } = useCallHistory()
   const remoteAudio = useRef<HTMLAudioElement>(null)
@@ -39,6 +47,10 @@ export function SipProvider({
   const [attempt, setAttempt] = useState(0)
   const [peerName, setPeerName] = useState('')
   const [pendingPhone, setPendingPhone] = useState('')
+  const [phoneOptions, setPhoneOptions] = useState<ResolvedPhoneCall[] | null>(
+    null,
+  )
+  const [completedCall, setCompletedCall] = useState<CallResult | null>(null)
   const [startedAt, setStartedAt] = useState<number | null>(null)
   const {
     container,
@@ -53,6 +65,7 @@ export function SipProvider({
     pendingLookup.current = null
     current.abort()
     setPendingPhone('')
+    setPhoneOptions(null)
     return true
   }, [])
 
@@ -68,6 +81,7 @@ export function SipProvider({
       onState: (next) => {
         if (!alive) return
         setState(next)
+        if (next.call === 'incoming') setCompletedCall(null)
         if (next.call !== 'idle' || next.connection !== 'registered')
           cancelLookup()
         if (!pendingLookup.current) syncCall(next.call)
@@ -84,7 +98,13 @@ export function SipProvider({
         if (alive) dispatch({ type: 'message', event })
       },
       onCallResult: (call) => {
-        if (alive) recordCall(call)
+        if (!alive) return
+        recordCall(call)
+        if (
+          call.status === 'COMPLETED' &&
+          window.matchMedia(MOBILE_LAYOUT).matches
+        )
+          setCompletedCall(call)
       },
     })
     client.current = service
@@ -170,13 +190,28 @@ export function SipProvider({
   const callAddress = (peer: string, name: string, video = false) => {
     if (pendingLookup.current) return Promise.resolve()
     if (state.call === 'idle') {
+      setCompletedCall(null)
       setPeerName(name)
       openCallWindow()
     }
     return run((service) => service.call(peer, video, name))
   }
 
-  const callPhone = async (number: string, forcePstn = false) => {
+  function startPhoneCall(route: ResolvedPhoneCall, label: string) {
+    pendingLookup.current = null
+    setPendingPhone('')
+    setPhoneOptions(null)
+    setPeerName(route.displayName || label)
+    return run((sip) =>
+      sip.call(route.sipUri, false, route.displayName ?? '', route.phoneNumber),
+    )
+  }
+
+  const callPhone = async (
+    number: string,
+    forcePstn = false,
+    chooseRoute = false,
+  ) => {
     const digits = dialableNumber(number)
     const service = client.current
     if (
@@ -192,6 +227,7 @@ export function SipProvider({
     pendingLookup.current = lookup
     const label = number.trim()
     setError('')
+    setCompletedCall(null)
     setPendingPhone(label)
     openCallWindow()
     try {
@@ -205,17 +241,19 @@ export function SipProvider({
       if (forcePstn && route.type !== 'APP_TO_PHONE') {
         throw new Error('Chưa thể gọi qua số điện thoại.')
       }
-      pendingLookup.current = null
-      setPendingPhone('')
-      setPeerName(label)
-      await run((sip) =>
-        sip.call(
-          route.sipUri,
-          false,
-          route.displayName ?? '',
-          route.phoneNumber,
-        ),
-      )
+      if (chooseRoute) {
+        const options = [route]
+        if (route.type === 'APP_TO_APP') {
+          const phoneRoute = await api
+            .resolvePhoneCall(session.accessToken, digits, lookup.signal, true)
+            .catch(() => null)
+          if (pendingLookup.current !== lookup) return
+          if (phoneRoute?.type === 'APP_TO_PHONE') options.push(phoneRoute)
+        }
+        setPhoneOptions(options)
+      } else {
+        await startPhoneCall(route, label)
+      }
     } catch (cause) {
       if (pendingLookup.current !== lookup) return
       pendingLookup.current = null
@@ -229,6 +267,7 @@ export function SipProvider({
     <CallPanel
       detached={!!container}
       onWindow={container ? closeCallWindow : openCallWindow}
+      choosingRoute={!!phoneOptions}
     >
       <CallVideo
         remote={remoteVideo}
@@ -239,6 +278,8 @@ export function SipProvider({
       />
     </CallPanel>
   )
+  const summary = state.call === 'idle' ? completedCall : null
+  const phoneCall = summary ? isPstnPeer(summary.peer) : false
 
   return (
     <SipContext.Provider
@@ -303,6 +344,66 @@ export function SipProvider({
         <video ref={localVideo} autoPlay playsInline muted />
       </div>
       {container ? createPortal(panel, container) : panel}
+      {phoneOptions ? (
+        <CallOptionsDialog
+          routes={phoneOptions}
+          close={cancelLookup}
+          dial={(route) => {
+            if (pendingLookup.current) void startPhoneCall(route, pendingPhone)
+          }}
+        />
+      ) : null}
+      {summary ? (
+        <CallDetailsDialog
+          name={
+            summary.name ||
+            summary.dialedPhoneNumber ||
+            summary.peer.split('@')[0].replace(/^sips?:/, '')
+          }
+          number={summary.dialedPhoneNumber}
+          status={summary.status}
+          answeredAt={summary.answeredAt}
+          endedAt={summary.endedAt}
+          method={
+            phoneCall
+              ? 'Gọi đến số điện thoại'
+              : summary.video
+                ? 'Video qua ứng dụng'
+                : 'Gọi qua ứng dụng'
+          }
+          close={() => setCompletedCall(null)}
+          redial={
+            state.connection === 'registered' &&
+            (!phoneCall ||
+              (session.user.phoneCallingEnabled && summary.dialedPhoneNumber))
+              ? () => {
+                  if (summary.dialedPhoneNumber)
+                    void callPhone(
+                      summary.dialedPhoneNumber,
+                      phoneCall,
+                      !phoneCall,
+                    )
+                  else
+                    void callAddress(
+                      summary.peer,
+                      summary.name ?? '',
+                      summary.video,
+                    )
+                }
+              : undefined
+          }
+          message={
+            phoneCall
+              ? undefined
+              : () => {
+                  setCompletedCall(null)
+                  navigate(
+                    `/messages?${new URLSearchParams({ peer: summary.peer })}`,
+                  )
+                }
+          }
+        />
+      ) : null}
       {container && (state.call !== 'idle' || pendingPhone) ? (
         <aside
           className="call-detached-bar"

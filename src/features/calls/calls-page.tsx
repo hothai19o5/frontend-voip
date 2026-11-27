@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Delete, History, Phone } from 'lucide-react'
 import { Tabs } from 'radix-ui'
-import { Field, Loading, Notice } from '../../components/app-ui'
+import { Brand, Field, Loading, Notice } from '../../components/app-ui'
 import { Button } from '../../components/ui/button'
 import { api } from '../../lib/api'
+import { MOBILE_LAYOUT } from '../../lib/brand'
+import { useMediaQuery } from '../../hooks/use-media-query'
 import { useSession } from '../auth/use-session'
 import { useSip } from '../sip/sip-context'
 import { PeopleList } from '../users/people-picker'
@@ -11,9 +13,21 @@ import { callOutcome } from './call-format'
 import type { DialedCall } from './call-history-context'
 import { useCallHistory } from './call-history-context'
 import { dialableNumber } from './phone-number'
+import { CallDetailsDialog } from './call-dialogs'
 import './calls-page.css'
 
 const digits = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '+', '0']
+const keypadLetters = [
+  '',
+  'ABC',
+  'DEF',
+  'GHI',
+  'JKL',
+  'MNO',
+  'PQRS',
+  'TUV',
+  'WXYZ',
+]
 const dateFormat = new Intl.DateTimeFormat('vi-VN', {
   dateStyle: 'short',
   timeStyle: 'short',
@@ -22,6 +36,9 @@ const dateFormat = new Intl.DateTimeFormat('vi-VN', {
 export default function CallsPage() {
   const { session } = useSession()
   const sip = useSip()
+  const mobile = useMediaQuery(MOBILE_LAYOUT)
+  const [tab, setTab] = useState('dial')
+  const activeTab = !mobile && tab === 'recent' ? 'dial' : tab
   const [number, setNumber] = useState('')
   const [invalid, setInvalid] = useState(false)
   const ready = sip.state.connection === 'registered' && !!sip.account
@@ -36,12 +53,22 @@ export default function CallsPage() {
     <main className="calls-page">
       <section className="island calls-compose" aria-labelledby="calls-heading">
         <header className="calls-heading">
+          <div className="mobile-page-brand">
+            <Brand small />
+          </div>
           <h1 id="calls-heading">Cuộc gọi</h1>
         </header>
-        <Tabs.Root defaultValue="dial" className="calls-tabs">
+        <Tabs.Root
+          value={activeTab}
+          onValueChange={setTab}
+          className="calls-tabs"
+        >
           <Tabs.List aria-label="Chọn cách gọi">
             <Tabs.Trigger value="dial">Bàn phím</Tabs.Trigger>
             <Tabs.Trigger value="people">Người dùng</Tabs.Trigger>
+            {mobile ? (
+              <Tabs.Trigger value="recent">Gần đây</Tabs.Trigger>
+            ) : null}
           </Tabs.List>
           {!ready ? (
             <div className="calls-notice">
@@ -61,7 +88,7 @@ export default function CallsPage() {
                   setInvalid(true)
                   return
                 }
-                if (canCall) void sip.callPhone(number)
+                if (canCall) void sip.callPhone(number, false, mobile)
               }}
             >
               <Field
@@ -78,15 +105,19 @@ export default function CallsPage() {
                 }
               />
               <div className="dial-keys" role="group" aria-label="Bàn phím số">
-                {digits.map((digit) => (
+                {digits.map((digit, index) => (
                   <Button
                     key={digit}
                     type="button"
                     variant="outline"
+                    aria-label={digit}
                     disabled={digit === '+' && !!number}
                     onClick={() => changeNumber(number + digit)}
                   >
-                    {digit}
+                    <span>{digit}</span>
+                    {keypadLetters[index] ? (
+                      <small aria-hidden="true">{keypadLetters[index]}</small>
+                    ) : null}
                   </Button>
                 ))}
                 <Button
@@ -117,13 +148,25 @@ export default function CallsPage() {
               }}
             />
           </Tabs.Content>
+          {mobile ? (
+            <Tabs.Content value="recent" className="calls-recent-tab">
+              <RecentCalls
+                token={session!.accessToken}
+                canCall={canCall}
+                callPhone={sip.callPhone}
+                mobile
+              />
+            </Tabs.Content>
+          ) : null}
         </Tabs.Root>
       </section>
-      <RecentCalls
-        token={session!.accessToken}
-        canCall={canCall}
-        callPhone={sip.callPhone}
-      />
+      {!mobile ? (
+        <RecentCalls
+          token={session!.accessToken}
+          canCall={canCall}
+          callPhone={sip.callPhone}
+        />
+      ) : null}
     </main>
   )
 }
@@ -132,14 +175,17 @@ function RecentCalls({
   token,
   canCall,
   callPhone,
+  mobile = false,
 }: {
   token: string
   canCall: boolean
   callPhone: ReturnType<typeof useSip>['callPhone']
+  mobile?: boolean
 }) {
   const [items, setItems] = useState<DialedCall[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [revision, setRevision] = useState(0)
+  const [selected, setSelected] = useState<DialedCall | null>(null)
   const { revision: historyRevision } = useCallHistory()
   useEffect(() => {
     const abort = new AbortController()
@@ -169,11 +215,21 @@ function RecentCalls({
     }
   }, [token, revision, historyRevision])
 
+  function redial(item: DialedCall) {
+    setSelected(null)
+    void callPhone(item.phoneNumber, item.route === 'APP_TO_PHONE')
+  }
+
   return (
-    <section className="island calls-recent" aria-labelledby="recent-heading">
-      <header className="calls-heading">
-        <h2 id="recent-heading">Gần đây</h2>
-      </header>
+    <section
+      className="island calls-recent"
+      aria-label="Lịch sử cuộc gọi gần đây"
+    >
+      {!mobile ? (
+        <header className="calls-heading">
+          <h2>Gần đây</h2>
+        </header>
+      ) : null}
       {failed ? (
         <div className="calls-recent-error">
           <Notice>Chưa tải được lịch sử cuộc gọi.</Notice>
@@ -193,30 +249,58 @@ function RecentCalls({
         </div>
       ) : null}
       <ul className="dialed-list">
-        {items?.map((item) => (
-          <li key={item.id}>
-            <div className="dialed-details">
+        {items?.map((item) => {
+          const details = (
+            <>
               <strong>{item.name || item.phoneNumber}</strong>
               {item.name ? <span>{item.phoneNumber}</span> : null}
               <small>
                 {callOutcome[item.status]} · {dateFormat.format(item.endedAt)}
               </small>
-            </div>
-            <Button
-              variant="ghost"
-              size="icon"
-              disabled={!canCall}
-              title="Gọi lại"
-              aria-label={`Gọi lại ${item.phoneNumber}`}
-              onClick={() => {
-                void callPhone(item.phoneNumber, item.route === 'APP_TO_PHONE')
-              }}
-            >
-              <Phone />
-            </Button>
-          </li>
-        ))}
+            </>
+          )
+          return (
+            <li key={item.id}>
+              {mobile ? (
+                <button
+                  className="dialed-details dialed-details-button"
+                  onClick={() => setSelected(item)}
+                >
+                  {details}
+                </button>
+              ) : (
+                <div className="dialed-details">{details}</div>
+              )}
+              <Button
+                variant="ghost"
+                size="icon"
+                disabled={!canCall}
+                title="Gọi lại"
+                aria-label={`Gọi lại ${item.phoneNumber}`}
+                onClick={() => redial(item)}
+              >
+                <Phone />
+              </Button>
+            </li>
+          )
+        })}
       </ul>
+      {selected ? (
+        <CallDetailsDialog
+          name={selected.name || selected.phoneNumber}
+          number={selected.phoneNumber}
+          status={selected.status}
+          method={
+            selected.route === 'APP_TO_PHONE'
+              ? 'Gọi đến số điện thoại'
+              : 'Gọi qua ứng dụng'
+          }
+          answeredAt={selected.answeredAt}
+          endedAt={selected.endedAt}
+          close={() => setSelected(null)}
+          redial={canCall ? () => redial(selected) : undefined}
+        />
+      ) : null}
     </section>
   )
 }

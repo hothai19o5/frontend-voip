@@ -1,14 +1,18 @@
 import type { InputHTMLAttributes, ReactNode } from 'react'
-import { AudioLines, AlertCircle, LoaderCircle } from 'lucide-react'
+import { AlertCircle, LoaderCircle } from 'lucide-react'
 import { Input } from './ui/input'
 import { APP_NAME } from '../lib/brand'
 
 export function Brand({ small = false }: { small?: boolean }) {
   return (
     <div className={`brand ${small ? 'brand-small' : ''}`}>
-      <span className="brand-mark">
-        <AudioLines aria-hidden="true" />
-      </span>
+      <img
+        className="brand-logo"
+        src={`${import.meta.env.BASE_URL}mobifone.svg`}
+        width="127"
+        height="28"
+        alt="MobiFone"
+      />
       <span>{APP_NAME}</span>
     </div>
   )

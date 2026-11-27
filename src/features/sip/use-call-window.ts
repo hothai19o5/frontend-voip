@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createLocalId } from '../../lib/local-id'
-import { APP_NAME } from '../../lib/brand'
+import { APP_NAME, MOBILE_LAYOUT } from '../../lib/brand'
 import type { CallState } from './types'
 
 // The child document has no app entry point, credentials or SIP client.
@@ -22,6 +22,7 @@ export function useCallWindow() {
       child.current.focus()
       return
     }
+    if (window.matchMedia(MOBILE_LAYOUT).matches) return
     // Dispose a closed window before opening another, even if its polling
     // callback has not run yet.
     release.current?.()

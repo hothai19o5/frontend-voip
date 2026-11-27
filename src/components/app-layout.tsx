@@ -7,6 +7,8 @@ import {
   Phone,
 } from 'lucide-react'
 import { Brand } from './app-ui'
+import { useMediaQuery } from '../hooks/use-media-query'
+import { MOBILE_LAYOUT } from '../lib/brand'
 import { Button } from './ui/button'
 import { AccountMenu } from './account-menu'
 import { useToast } from './toast-context'
@@ -19,6 +21,8 @@ export function AppLayout() {
   const [collapsed, setCollapsed] = useState(true)
   const { session } = useSession()
   const { state, error, retry, dismissError } = useSip()
+  const mobile = useMediaQuery(MOBILE_LAYOUT)
+  const screen = useRef<HTMLDivElement>(null)
   const notify = useToast()
   const wasRegistered = useRef(false)
   const { conversations } = useMessages()
@@ -30,6 +34,22 @@ export function AppLayout() {
       (threads[conversation.peer]?.missed.unread ?? 0),
     0,
   )
+
+  useEffect(() => {
+    const viewport = window.visualViewport
+    const element = screen.current
+    if (!mobile || !viewport || !element) return
+    const resize = () => {
+      if (viewport.scale === 1)
+        element.style.setProperty('--app-height', `${viewport.height}px`)
+    }
+    resize()
+    viewport.addEventListener('resize', resize)
+    return () => {
+      viewport.removeEventListener('resize', resize)
+      element.style.removeProperty('--app-height')
+    }
+  }, [mobile])
 
   useEffect(() => {
     if (!error) return
@@ -73,7 +93,10 @@ export function AppLayout() {
   }, [state.connection, retry])
 
   return (
-    <div className={`app-screen ${collapsed ? 'sidebar-collapsed' : ''}`}>
+    <div
+      ref={screen}
+      className={`app-screen ${collapsed ? 'sidebar-collapsed' : ''}`}
+    >
       <aside className="app-sidebar" aria-label="Thanh bên">
         <div className="sidebar-brand">
           <Brand small />
@@ -102,7 +125,7 @@ export function AppLayout() {
           ) : null}
         </nav>
         <div className="sidebar-bottom">
-          <AccountMenu collapsed={collapsed} />
+          <AccountMenu collapsed={collapsed} mobile={mobile} />
           <Button
             variant="ghost"
             className="sidebar-toggle"

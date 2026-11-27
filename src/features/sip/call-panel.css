@@ -1,0 +1,191 @@
+.call-person > .call-duration {
+  margin: 8px 0 0;
+}
+
+@media (max-width: 760px) {
+  body:not(.call-window-body) .call-panel {
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: calc(16px + env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    background: radial-gradient(ellipse at 85% 12%, #12618d 0%, transparent 61%), #0c294a;
+    box-shadow: none;
+    color: #fff;
+    overscroll-behavior: contain;
+  }
+
+  body:not(.call-window-body) .call-window-action {
+    display: none;
+  }
+
+  body:not(.call-window-body) .call-panel-header {
+    position: relative;
+    z-index: 1;
+    justify-content: space-between;
+    border: 0;
+    padding: 0 0 16px;
+  }
+
+  body:not(.call-window-body) .call-panel-header .brand {
+    border-radius: 8px;
+    padding: 5px 8px;
+    background: #fff;
+    color: #0c294a;
+  }
+
+  body:not(.call-window-body) .call-panel-header .brand > span {
+    display: none;
+  }
+
+  body:not(.call-window-body) .call-panel-header > span {
+    color: #e0edf6;
+    font-size: 13px;
+    font-weight: 550;
+  }
+
+  body:not(.call-window-body) .call-person {
+    position: relative;
+    z-index: 1;
+    flex: 1 0 auto;
+    justify-content: center;
+    min-height: 210px;
+    padding: 24px 0;
+    text-align: center;
+  }
+
+  body:not(.call-window-body) .call-person > .person-avatar {
+    width: 90px;
+    height: 90px;
+    flex-basis: 90px;
+    margin-bottom: 21px;
+    box-shadow: 0 0 0 8px #e1f4ff20;
+    font-size: 29px;
+  }
+
+  body:not(.call-window-body) .call-person h2 {
+    font-size: clamp(23px, 6.4vw, 30px);
+  }
+
+  body:not(.call-window-body) .call-person > p {
+    color: #bfdbec;
+  }
+
+  body:not(.call-window-body) .call-indicator {
+    color: #edf8ff;
+    background: #ffffff20;
+  }
+
+  body:not(.call-window-body) .call-indicator .status-dot {
+    background: #92e2c2;
+  }
+
+  body:not(.call-window-body) .call-duration {
+    font-size: 29px;
+    font-weight: 550;
+  }
+
+  body:not(.call-window-body) :is(.call-controls, .incoming-actions, .end-call, .call-error) {
+    position: relative;
+    z-index: 1;
+    flex-shrink: 0;
+  }
+
+  body:not(.call-window-body) .call-controls {
+    gap: 12px;
+    padding: 0 0 18px;
+  }
+
+  body:not(.call-window-body) .call-controls [data-slot='button'] {
+    height: 48px;
+    border-radius: 24px;
+    padding-inline: 18px;
+    color: #fff;
+    background: #ffffff26;
+  }
+
+  body:not(.call-window-body) .call-controls [aria-pressed='true'] {
+    color: #0c294a;
+    background: #edf7ff;
+  }
+
+  body:not(.call-window-body) .end-call {
+    align-self: center;
+    width: min(100%, 260px);
+    height: 52px;
+    border-radius: 26px;
+    background: #cb252d;
+  }
+
+  body:not(.call-window-body) .incoming-actions button {
+    flex: 1 1 100px;
+    height: 48px;
+    border-radius: 24px;
+  }
+
+  body:not(.call-window-body) .call-error {
+    color: #ffc8cf;
+    text-align: center;
+  }
+
+  body:not(.call-window-body) .call-panel.with-video {
+    isolation: isolate;
+    background: #0c1421;
+  }
+
+  body:not(.call-window-body) .with-video .call-video-stage {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    height: auto;
+    margin: 0;
+    border-radius: 0;
+  }
+
+  body:not(.call-window-body) .with-video .call-video-stage::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(#020a17b0, transparent 35%, transparent 65%, #020a17e0);
+    content: '';
+    pointer-events: none;
+  }
+
+  body:not(.call-window-body) .with-video .remote-video {
+    object-fit: cover;
+  }
+
+  body:not(.call-window-body) .with-video .local-video {
+    inset: auto max(18px, env(safe-area-inset-right)) calc(142px + env(safe-area-inset-bottom)) auto;
+    z-index: 1;
+    width: clamp(76px, 23vw, 116px);
+    height: auto;
+    max-height: 32dvh;
+    aspect-ratio: 3 / 4;
+  }
+
+  body:not(.call-window-body) .with-video .call-person {
+    align-items: flex-start;
+    justify-content: flex-start;
+    min-height: 155px;
+    text-align: start;
+  }
+
+  body:not(.call-window-body) .with-video .call-person h2 {
+    font-size: 22px;
+    text-shadow: 0 1px 8px #000;
+  }
+
+  body:not(.call-window-body) .with-video .call-duration {
+    font-size: 19px;
+    text-shadow: 0 1px 8px #000;
+  }
+}

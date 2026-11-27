@@ -13,7 +13,13 @@ import { useSession } from '../features/auth/use-session'
 import { sessionStore } from '../features/auth/session-store'
 import { api } from '../lib/api'
 
-export function AccountMenu({ collapsed }: { collapsed: boolean }) {
+export function AccountMenu({
+  collapsed,
+  mobile,
+}: {
+  collapsed: boolean
+  mobile: boolean
+}) {
   const { session } = useSession()
   const [profileOpen, setProfileOpen] = useState(false)
   if (!session) return null
@@ -42,11 +48,14 @@ export function AccountMenu({ collapsed }: { collapsed: boolean }) {
             <span>@{user.username}</span>
           </span>
           <ChevronUp className="account-chevron" size={15} />
+          {mobile ? (
+            <span className="mobile-account-label">Tài khoản</span>
+          ) : null}
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
           <DropdownMenu.Content
             className="account-menu"
-            side="right"
+            side={mobile ? 'top' : 'right'}
             align="end"
             sideOffset={12}
             collisionPadding={12}
